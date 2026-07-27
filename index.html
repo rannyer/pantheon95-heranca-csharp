@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, initial-scale=1.0">
+<title>PANTHEON95 — Herança em C#</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+<style>
+:root{
+  --sky-top:#2a1454;
+  --sky-mid:#7a2e8c;
+  --sky-bottom:#ff5fa2;
+  --floor-a:#0d1b3d;
+  --floor-b:#1c2f5e;
+
+  --magenta:#ff2e93;
+  --magenta-dim:#c91f74;
+  --cyan:#2ee6e6;
+  --cyan-dim:#1fb8b8;
+  --purple:#8b3fd9;
+  --gold:#ffd23f;
+
+  --success:#39ff8e;
+  --success-soft:rgba(57,255,142,.14);
+  --error:#ff3860;
+  --error-soft:rgba(255,56,96,.14);
+
+  --win-bg:#c3c3d4;
+  --win-bg-dark:#9a9ab0;
+  --win-titlebar:linear-gradient(90deg,#0a0060,#7a1fb0);
+  --win-titlebar-inactive:linear-gradient(90deg,#7a7a8a,#9a9aac);
+  --win-border-light:#f0f0fa;
+  --win-border-dark:#5a5a70;
+  --ink:#181025;
+  --ink-soft:#4a4360;
+
+  --radius-win:2px;
+  --font-pixel:'Press Start 2P', monospace;
+  --font-body:'Inter', sans-serif;
+  --font-mono:'JetBrains Mono', monospace;
+}
+
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; overflow:hidden; color:var(--ink);
+  font-family:var(--font-body);
+  background:var(--sky-top);
+}
+button{font-family:var(--font-body); cursor:pointer;}
+::selection{background:var(--magenta); color:#fff;}
+
+/* ============ DESKTOP BACKGROUND ============ */
+#desktop{
+  position:fixed; inset:0; overflow:hidden;
+  background:linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 42%, var(--sky-bottom) 62%, var(--sky-bottom) 64%);
+}
+.sun{
+  position:absolute; left:50%; top:30%; transform:translate(-50%,-50%);
+  width:260px; height:260px; border-radius:50%;
+  background:repeating-linear-gradient(0deg, var(--gold) 0 6px, transparent 6px 12px, var(--magenta) 12px 18px, transparent 18px 24px);
+  box-shadow:0 0 90px 20px rgba(255,95,162,.55);
+  opacity:.9;
+}
+.palm{position:absolute; bottom:36%; opacity:.55; filter:drop-shadow(0 0 12px rgba(0,0,0,.4));}
+.scanlines{
+  position:absolute; inset:0; pointer-events:none; z-index:5;
+  background:repeating-linear-gradient(0deg, rgba(0,0,0,.12) 0px, rgba(0,0,0,.12) 1px, transparent 1px, transparent 3px);
+  mix-blend-mode:multiply;
+}
+.vignette{
+  position:absolute; inset:0; pointer-events:none; z-index:6;
+  box-shadow:inset 0 0 180px 40px rgba(10,0,30,.55);
+}
+.floor{
+  position:absolute; left:0; right:0; bottom:0; height:38%;
+  background-image:
+    linear-gradient(var(--cyan-dim) 1px, transparent 1px),
+    linear-gradient(90deg, var(--cyan-dim) 1px, transparent 1px);
+  background-size:64px 64px;
+  background-color:var(--floor-a);
+  transform:perspective(340px) rotateX(62deg);
+  transform-origin:bottom;
+  opacity:.65;
+}
+
+/* ============ DESKTOP ICONS ============ */
+.icon-grid{
+  position:absolute; top:22px; left:22px; z-index:10;
+  display:flex; flex-direction:column; flex-wrap:wrap; gap:4px;
+  height:calc(100vh - 120px);
+}
+.desktop-icon{
+  width:96px; padding:10px 6px; display:flex; flex-direction:column; align-items:center; gap:6px;
+  background:transparent; border:1px solid transparent; border-radius:4px;
+}
+.desktop-icon:hover{background:rgba(46,230,230,.16); border-color:rgba(46,230,230,.4);}
+.desktop-icon .glyph{
+  width:44px; height:44px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+  font-size:22px; background:linear-gradient(160deg,#fff,#d8d8ea); border:2px solid #fff;
+  box-shadow:0 4px 10px rgba(0,0,0,.35), inset 0 -3px 0 rgba(0,0,0,.15);
+}
+.desktop-icon .lbl{
+  font-family:var(--font-pixel); font-size:8.5px; line-height:1.5; color:#fff; text-align:center;
+  text-shadow:0 0 3px #000, 0 0 3px #000, 1px 1px 0 #000;
+}
+
+/* ============ TASKBAR ============ */
+#taskbar{
+  position:fixed; left:0; right:0; bottom:0; height:46px; z-index:200;
+  background:var(--win-bg); border-top:2px solid var(--win-border-light);
+  box-shadow:0 -2px 0 var(--win-border-dark) inset;
+  display:flex; align-items:center; gap:8px; padding:0 8px;
+}
+.start-btn{
+  height:32px; padding:0 14px; display:flex; align-items:center; gap:8px;
+  background:var(--win-bg); border:2px solid; border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);
+  font-family:var(--font-pixel); font-size:10px; color:var(--ink); font-weight:700;
+}
+.start-btn:active{border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);}
+.taskbar-sep{width:2px; height:30px; background:var(--win-border-dark); box-shadow:1px 0 0 var(--win-border-light);}
+.taskbar-items{flex:1; display:flex; gap:6px; overflow-x:auto;}
+.taskbar-item{
+  height:32px; padding:0 12px; display:flex; align-items:center; gap:6px; max-width:170px;
+  background:var(--win-bg); border:2px solid; border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);
+  font-size:12px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.taskbar-item.focused{background:var(--win-bg-dark); border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);}
+.taskbar-clock{
+  font-family:var(--font-mono); font-size:12px; color:var(--ink); background:var(--win-bg);
+  border:2px solid; border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);
+  padding:0 10px; height:32px; display:flex; align-items:center;
+}
+.start-menu{
+  position:fixed; left:8px; bottom:50px; width:240px; background:var(--win-bg); z-index:210;
+  border:2px solid; border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);
+  box-shadow:2px 2px 8px rgba(0,0,0,.5); padding:6px;
+}
+.start-menu-item{
+  width:100%; text-align:left; padding:9px 12px; background:transparent; border:none; font-size:13px;
+  font-weight:600; color:var(--ink); display:flex; align-items:center; gap:10px; border-radius:2px;
+}
+.start-menu-item:hover{background:var(--magenta); color:#fff;}
+
+/* ============ WINDOW CHROME ============ */
+.win{
+  position:absolute; min-width:340px; background:var(--win-bg);
+  border:2px solid; border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);
+  box-shadow:4px 4px 0 rgba(0,0,0,.35);
+  display:flex; flex-direction:column;
+}
+.win-titlebar{
+  height:30px; flex:0 0 auto; display:flex; align-items:center; justify-content:space-between;
+  padding:0 4px 0 8px; background:var(--win-titlebar); cursor:default; user-select:none;
+}
+.win.inactive .win-titlebar{background:var(--win-titlebar-inactive);}
+.win-titlebar-title{
+  display:flex; align-items:center; gap:8px; color:#fff; font-size:12.5px; font-weight:700;
+  font-family:var(--font-body); text-shadow:1px 1px 0 rgba(0,0,0,.4); overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+.win-titlebar-btns{display:flex; gap:3px;}
+.win-btn{
+  width:20px; height:19px; background:var(--win-bg); border:1.5px solid;
+  border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);
+  font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; color:var(--ink); line-height:0;
+}
+.win-btn:active{border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);}
+.win-body{
+  flex:1; overflow-y:auto; padding:18px; background:#eeeef6;
+  font-size:13.5px; line-height:1.55; color:var(--ink);
+}
+.win-body::-webkit-scrollbar{width:14px;}
+.win-body::-webkit-scrollbar-track{background:var(--win-bg);}
+.win-body::-webkit-scrollbar-thumb{background:var(--win-bg-dark); border:2px solid var(--win-bg);}
+
+.win h2{
+  font-family:var(--font-pixel); font-size:14px; color:var(--purple); margin:0 0 14px; line-height:1.6;
+}
+.win h3{font-size:14.5px; margin:18px 0 8px; color:var(--ink); font-weight:800;}
+.win p{margin:0 0 12px; color:var(--ink-soft);}
+
+/* ============ SHARED UI ============ */
+.term-panel{
+  background:#fff; border:2px solid; border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);
+  padding:12px 14px; margin:14px 0; border-left:5px solid var(--purple);
+}
+.term-panel .t-name{font-family:var(--font-mono); font-weight:700; color:var(--purple); font-size:12.5px; text-transform:uppercase; margin-bottom:4px;}
+.term-panel p{margin:0; font-size:13px; color:var(--ink);}
+
+.code-block{
+  background:#1b1030; border:2px solid; border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);
+  padding:14px 16px; margin:12px 0; overflow-x:auto; font-size:12.5px;
+}
+.code-block code{background:transparent !important;}
+
+.btn95{
+  background:var(--win-bg); border:2px solid; border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);
+  padding:9px 16px; font-size:12.5px; font-weight:700; color:var(--ink);
+}
+.btn95:active{border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);}
+.btn95.primary{background:var(--magenta); color:#fff; border-color:#ffb2d4 var(--magenta-dim) var(--magenta-dim) #ffb2d4;}
+.btn95.cyanb{background:var(--cyan); color:#032a2a; border-color:#c7fbfb var(--cyan-dim) var(--cyan-dim) #c7fbfb;}
+.btn95:disabled{opacity:.45;}
+.btn-row{display:flex; gap:10px; flex-wrap:wrap; margin:12px 0;}
+
+input.field95, select.field95{
+  padding:8px 10px; border:2px solid; border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);
+  font-family:var(--font-mono); font-size:13px; background:#fff; color:var(--ink);
+}
+
+/* ============ SYSTEM DIALOG (win95 error/alert) ============ */
+.sysdialog-overlay{
+  position:fixed; inset:0; background:rgba(10,0,30,.35); z-index:500;
+  display:flex; align-items:center; justify-content:center;
+}
+.sysdialog{
+  width:360px; background:var(--win-bg); border:2px solid;
+  border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);
+  box-shadow:5px 5px 0 rgba(0,0,0,.4);
+}
+.sysdialog-title{
+  height:28px; background:linear-gradient(90deg,#7a0018,#c91f4a); display:flex; align-items:center; justify-content:space-between;
+  padding:0 6px 0 10px; color:#fff; font-size:12px; font-weight:700;
+}
+.sysdialog-body{padding:20px; display:flex; gap:16px; align-items:flex-start;}
+.sysdialog-icon{font-size:30px; flex:0 0 auto;}
+.sysdialog-msg{font-size:12.5px; color:var(--ink); line-height:1.6; font-family:var(--font-mono);}
+.sysdialog-footer{display:flex; justify-content:center; padding:0 20px 18px;}
+
+/* ============ WINDOW-SPECIFIC WIDGETS ============ */
+.pantheon-svg{width:100%; height:340px; background:#0d0620; border:2px solid; border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);}
+.genealogy-layout{display:grid; grid-template-columns:1.2fr 1fr; gap:14px;}
+@media(max-width:780px){.genealogy-layout{grid-template-columns:1fr;}}
+
+.piece-picker{display:flex; gap:10px; flex-wrap:wrap; margin:14px 0;}
+.piece-btn{
+  width:64px; height:64px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  background:#fff; border:2px solid; border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);
+  font-size:22px;
+}
+.piece-btn .lb{font-family:var(--font-mono); font-size:9px; font-weight:700; color:var(--ink-soft);}
+.piece-btn.active{background:var(--cyan); box-shadow:0 0 0 2px var(--purple) inset;}
+.piece-btn.abstract-warn{border-color:var(--error);}
+
+.chessboard{display:grid; grid-template-columns:repeat(7,34px); grid-template-rows:repeat(7,34px); border:2px solid var(--ink); width:max-content; margin:10px 0;}
+.chesscell{width:34px; height:34px; position:relative;}
+.chesscell.light{background:#f1ecff;}
+.chesscell.dark{background:#8f7fce;}
+.chesscell.hl{box-shadow:inset 0 0 0 3px var(--magenta); background:var(--success-soft) !important;}
+.chesscell.origin{background:var(--gold) !important;}
+
+.stamp95{
+  display:inline-flex; align-items:center; gap:8px; font-family:var(--font-pixel); font-size:11px;
+  padding:10px 16px; border:3px solid; margin:12px 0;
+}
+.stamp95.ok{color:var(--success); border-color:var(--success); background:var(--success-soft);}
+.stamp95.err{color:var(--error); border-color:var(--error); background:var(--error-soft);}
+
+.console95{
+  background:#0d0620; color:#a9f7d9; font-family:var(--font-mono); font-size:12px; padding:12px 14px;
+  border:2px solid; border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark);
+  min-height:50px; max-height:180px; overflow-y:auto; margin:10px 0;
+}
+.console95 .cl{padding:2px 0;}
+.console95 .cl.err{color:#ff8fa8;}
+.console95 .cl.info{color:#8f9dc9;}
+
+.hierarchy-stack{display:flex; flex-direction:column; align-items:flex-start; gap:0; margin:16px 0;}
+.hstack-card{
+  width:100%; max-width:440px; background:#fff; border:2px solid var(--purple);
+  padding:12px 14px; margin-top:-2px; position:relative;
+}
+.hstack-card .hs-title{font-family:var(--font-mono); font-weight:700; color:var(--purple); font-size:12.5px; margin-bottom:6px;}
+.hstack-card .hs-member{font-family:var(--font-mono); font-size:11.5px; padding:2px 0; color:var(--ink-soft);}
+.hstack-card .hs-member.new{color:var(--magenta-dim); font-weight:700;}
+
+.toggle95{display:flex; border:2px solid var(--ink); width:max-content; margin:14px 0;}
+.toggle95 button{padding:9px 18px; background:#fff; border:none; font-weight:700; font-size:12.5px; font-family:var(--font-mono);}
+.toggle95 button.active{background:var(--magenta); color:#fff;}
+
+.slot-belt{display:flex; align-items:center; gap:14px; margin:16px 0;}
+.slot-item{
+  width:70px; height:70px; border:2px dashed var(--purple); border-radius:8px; display:flex; align-items:center; justify-content:center;
+  font-size:26px; background:#fff;
+}
+
+/* ============ THREE.JS WINDOW ============ */
+.three-canvas-wrap{width:100%; height:320px; border:2px solid; border-color:var(--win-border-dark) var(--win-border-light) var(--win-border-light) var(--win-border-dark); position:relative; background:#0d0620;}
+.three-hud{position:absolute; top:8px; left:8px; background:rgba(13,6,32,.75); color:#a9f7d9; font-family:var(--font-mono); font-size:11px; padding:8px 10px; border:1px solid var(--cyan);}
+.three-hint{position:absolute; bottom:8px; right:8px; color:#8f9dc9; font-family:var(--font-mono); font-size:10px;}
+
+/* ============ QUIZ ============ */
+.quiz-q{font-weight:800; font-size:13.5px; margin-bottom:10px;}
+.quiz-opts{display:flex; flex-direction:column; gap:8px; margin-bottom:16px;}
+.quiz-opt{
+  text-align:left; padding:10px 12px; background:#fff; border:2px solid;
+  border-color:var(--win-border-light) var(--win-border-dark) var(--win-border-dark) var(--win-border-light);
+  font-size:12.5px; font-weight:600;
+}
+.quiz-opt.correct{background:var(--success-soft); border-color:var(--success);}
+.quiz-opt.wrong{background:var(--error-soft); border-color:var(--error);}
+.quiz-explain{font-size:12px; background:#fff; padding:8px 10px; border-left:4px solid var(--purple); margin-bottom:18px;}
+.quiz-score{font-family:var(--font-pixel); font-size:11px; color:var(--purple); text-align:center; padding:10px;}
+
+.boot-loader{font-family:var(--font-mono); font-size:12px; color:var(--success); background:#0d0620; padding:14px; border:2px solid var(--cyan);}
+.boot-loader .bl-line{padding:2px 0;}
+.boot-bar{height:10px; background:#1b1030; border:1px solid var(--cyan); margin-top:8px;}
+.boot-bar-fill{height:100%; background:linear-gradient(90deg,var(--magenta),var(--cyan)); width:0%; transition:width .25s linear;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.32/Tone.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-clike.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-csharp.min.js"></script>
+
+<script>
+/* =================================================================
+   PANTHEON95 — app script begins below (plain React.createElement,
+   no JSX/Babel, so it can be syntax-checked with node --check)
+================================================================= */
+(function () {
+"use strict";
+
+var h = React.createElement;
+var useState = React.useState;
+var useEffect = React.useEffect;
+var useRef = React.useRef;
+var useCallback = React.useCallback;
+
+/* ================= DATA MODEL: the class hierarchy content ================= */
+
+var DIVINDADE_CODE =
+"public class Divindade\n" +
+"{\n" +
+"    public string Nome { get; set; }\n" +
+"    protected int PoderDivino { get; set; } = 50;\n" +
+"\n" +
+"    public Divindade(string nome)\n" +
+"    {\n" +
+"        Nome = nome;\n" +
+"    }\n" +
+"\n" +
+"    public virtual void Apresentar()\n" +
+"    {\n" +
+"        Console.WriteLine($\"Eu sou {Nome}, uma divindade do panteao.\");\n" +
+"    }\n" +
+"}";
+
+var GODS = {
+  zeus: {
+    id: "zeus", nome: "Zeus", emoji: "⚡", cor: "#ffd23f", poder: 100,
+    frase: "Rei dos deuses, senhor do raio.",
+    code:
+"public class Zeus : Divindade\n" +
+"{\n" +
+"    public Raio ArmaPrincipal { get; set; } = new Raio();\n" +
+"\n" +
+"    public Zeus() : base(\"Zeus\")\n" +
+"    {\n" +
+"        PoderDivino = 100;\n" +
+"    }\n" +
+"\n" +
+"    public override void Apresentar()\n" +
+"    {\n" +
+"        base.Apresentar();\n" +
+"        Console.WriteLine(\"Rei dos deuses, senhor do raio.\");\n" +
+"    }\n" +
+"}"
+  },
+  atena: {
+    id: "atena", nome: "Atena", emoji: "🦉", cor: "#2ee6e6", poder: 85,
+    frase: "Deusa da sabedoria e da estrategia.",
+    code:
+"public class Atena : Divindade\n" +
+"{\n" +
+"    public Atena() : base(\"Atena\")\n" +
+"    {\n" +
+"        PoderDivino = 85;\n" +
+"    }\n" +
+"\n" +
+"    public override void Apresentar()\n" +
+"    {\n" +
+"        base.Apresentar();\n" +
+"        Console.WriteLine(\"Deusa da sabedoria e da estrategia.\");\n" +
+"    }\n" +
+"}"
+  },
+  apolo: {
+    id: "apolo", nome: "Apolo", emoji: "☀️", cor: "#ff2e93", poder: 80,
+    frase: "Deus do sol, da musica e das artes.",
+    code:
+"public class Apolo : Divindade\n" +
+"{\n" +
+"    public Apolo() : base(\"Apolo\")\n" +
+"    {\n" +
+"        PoderDivino = 80;\n" +
+"    }\n" +
+"\n" +
+"    public override void Apresentar()\n" +
+"    {\n" +
+"        base.Apresentar();\n" +
+"        Console.WriteLine(\"Deus do sol, da musica e das artes.\");\n" +
+"    }\n" +
+"}"
+  },
+  poseidon: {
+    id: "poseidon", nome: "Poseidon", emoji: "🔱", cor: "#8b3fd9", poder: 90,
+    frase: "Senhor dos mares e dos terremotos.",
+    code:
+"public class Poseidon : Divindade\n" +
+"{\n" +
+"    public Poseidon() : base(\"Poseidon\")\n" +
+"    {\n" +
+"        PoderDivino = 90;\n" +
+"    }\n" +
+"\n" +
+"    public override void Apresentar()\n" +
+"    {\n" +
+"        base.Apresentar();\n" +
+"        Console.WriteLine(\"Senhor dos mares e dos terremotos.\");\n" +
+"    }\n" +
+"}"
+  }
+};
+
+var ARES_CODE =
+"public sealed class Ares : Zeus\n" +
+"{\n" +
+"    public Ares()\n" +
+"    {\n" +
+"        // o construtor de Zeus ja rodou antes deste (Nome=\"Zeus\"),\n" +
+"        // por isso reatribuimos aqui:\n" +
+"        Nome = \"Ares\";\n" +
+"        PoderDivino = 70;\n" +
+"    }\n" +
+"\n" +
+"    public override void Apresentar()\n" +
+"    {\n" +
+"        base.Apresentar();\n" +
+"        Console.WriteLine(\"Deus da guerra, filho de Zeus.\");\n" +
+"    }\n" +
+"}";
+
+var RAIO_CODE =
+"public class Raio\n" +
+"{\n" +
+"    public int Voltagem { get; set; } = 999;\n" +
+"}";
+
+var PECA_CODE =
+"public abstract class Peca\n" +
+"{\n" +
+"    public string Cor { get; set; }\n" +
+"    public abstract string MoverSe();\n" +
+"}";
+
+var PIECES = {
+  rei: {
+    id: "rei", nome: "Rei", emoji: "♚",
+    desc: "uma casa em qualquer direcao",
+    code:
+"public class Rei : Peca\n" +
+"{\n" +
+"    public override string MoverSe()\n" +
+"        => \"uma casa em qualquer direcao\";\n" +
+"}",
+    cells: [[3,2],[3,4],[2,3],[4,3],[2,2],[2,4],[4,2],[4,4]]
+  },
+  bispo: {
+    id: "bispo", nome: "Bispo", emoji: "♝",
+    desc: "quantas casas quiser, na diagonal",
+    code:
+"public class Bispo : Peca\n" +
+"{\n" +
+"    public override string MoverSe()\n" +
+"        => \"quantas casas quiser, na diagonal\";\n" +
+"}",
+    cells: [[0,0],[1,1],[2,2],[4,4],[5,5],[6,6],[0,6],[1,5],[2,4],[4,2],[5,1],[6,0]]
+  },
+  cavalo: {
+    id: "cavalo", nome: "Cavalo", emoji: "♞",
+    desc: "em L: duas casas e depois uma, mudando de direcao",
+    code:
+"public class Cavalo : Peca\n" +
+"{\n" +
+"    public override string MoverSe()\n" +
+"        => \"em L: duas casas e depois uma, mudando de direcao\";\n" +
+"}",
+    cells: [[1,1],[1,5],[5,1],[5,5],[2,0],[2,6],[4,0],[4,6],[0,2],[0,4],[6,2],[6,4]]
+  },
+  torre: {
+    id: "torre", nome: "Torre", emoji: "♜",
+    desc: "quantas casas quiser, na horizontal ou vertical",
+    code:
+"public class Torre : Peca\n" +
+"{\n" +
+"    public override string MoverSe()\n" +
+"        => \"quantas casas quiser, na horizontal ou vertical\";\n" +
+"}",
+    cells: [[3,0],[3,1],[3,2],[3,4],[3,5],[3,6],[0,3],[1,3],[2,3],[4,3],[5,3],[6,3]]
+  }
+};
+
+/* ================= AUDIO (pointed SFX only, Tone.js synths, no ambient loop) ================= */
+
+var Audio95 = (function () {
+  var ready = false;
+  var synth, noiseSynth, membrane;
+
+  function ensure() {
+    if (ready) return;
+    try {
+      synth = new Tone.Synth({ oscillator: { type: "square" } }).toDestination();
+      synth.volume.value = -10;
+      noiseSynth = new Tone.NoiseSynth({ noise: { type: "white" }, envelope: { attack: 0.005, decay: 0.15, sustain: 0 } }).toDestination();
+      noiseSynth.volume.value = -18;
+      membrane = new Tone.MembraneSynth().toDestination();
+      membrane.volume.value = -12;
+      ready = true;
+    } catch (e) { /* audio unavailable, fail silently */ }
+  }
+
+  function start() {
+    if (Tone.context.state !== "running") {
+      Tone.start().then(ensure).catch(function () {});
+    } else {
+      ensure();
+    }
+  }
+
+  function phoneRing() {
+    start();
+    if (!synth) return;
+    var t = Tone.now();
+    [0, 0.18, 0.4, 0.58].forEach(function (offset, i) {
+      var note = i % 2 === 0 ? "A5" : "E5";
+      synth.triggerAttackRelease(note, "16n", t + offset);
+    });
+  }
+
+  function floppyInsert() {
+    start();
+    if (!noiseSynth) return;
+    var t = Tone.now();
+    noiseSynth.triggerAttackRelease("8n", t);
+    if (synth) synth.triggerAttackRelease("C3", "16n", t + 0.12);
+  }
+
+  function ding(correct) {
+    start();
+    if (!synth) return;
+    var t = Tone.now();
+    if (correct) {
+      synth.triggerAttackRelease("C6", "16n", t);
+      synth.triggerAttackRelease("E6", "16n", t + 0.09);
+    } else {
+      synth.triggerAttackRelease("F3", "8n", t);
+    }
+  }
+
+  function errorBeep() {
+    start();
+    if (!membrane) return;
+    var t = Tone.now();
+    membrane.triggerAttackRelease("C2", "8n", t);
+    membrane.triggerAttackRelease("C2", "8n", t + 0.15);
+  }
+
+  function bootBeep() {
+    start();
+    if (!synth) return;
+    synth.triggerAttackRelease("C5", "32n", Tone.now());
+  }
+
+  return { phoneRing: phoneRing, floppyInsert: floppyInsert, ding: ding, errorBeep: errorBeep, bootBeep: bootBeep, start: start };
+})();
+
+/* ================= SHARED UI COMPONENTS ================= */
+
+function CodeBlock(props) {
+  var ref = useRef(null);
+  useEffect(function () {
+    if (ref.current && window.Prism) {
+      ref.current.textContent = props.code;
+      window.Prism.highlightElement(ref.current);
+    }
+  }, [props.code]);
+  return h("div", { className: "code-block" },
+    h("pre", { style: { margin: 0 } }, h("code", { className: "language-csharp", ref: ref }))
+  );
+}
+
+function TermPanel(props) {
+  return h("div", { className: "term-panel" },
+    h("div", { className: "t-name" }, props.term),
+    h("p", null, props.children)
+  );
+}
+
+function Stamp95(props) {
+  return h("div", { className: "stamp95 " + (props.ok ? "ok" : "err") },
+    props.ok ? "\u2713" : "\u2717", " ", props.text
+  );
+}
+
+function SystemDialog(props) {
+  if (!props.open) return null;
+  return h("div", { className: "sysdialog-overlay", onClick: props.onClose },
+    h("div", { className: "sysdialog", onClick: function (e) { e.stopPropagation(); } },
+      h("div", { className: "sysdialog-title" },
+        h("span", null, props.title || "Sistema"),
+        h("button", { className: "win-btn", onClick: props.onClose }, "\u2715")
+      ),
+      h("div", { className: "sysdialog-body" },
+        h("div", { className: "sysdialog-icon" }, "\u26D4"),
+        h("div", { className: "sysdialog-msg" }, props.message)
+      ),
+      h("div", { className: "sysdialog-footer" },
+        h("button", { className: "btn95", onClick: props.onClose }, "OK")
+      )
+    )
+  );
+}
+
+function Console95(props) {
+  var ref = useRef(null);
+  useEffect(function () {
+    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+  }, [props.lines]);
+  return h("div", { className: "console95", ref: ref },
+    (props.lines || []).map(function (l, i) {
+      return h("div", { key: i, className: "cl " + (l.type || "") }, l.text);
+    })
+  );
+}
+
+/* ---- Draggable/closable window chrome ---- */
+function Win95Window(props) {
+  var titleRef = useRef(null);
+  var dragState = useRef(null);
+
+  function onPointerDown(e) {
+    props.onFocus();
+    var startX = e.clientX, startY = e.clientY;
+    var origX = props.pos.x, origY = props.pos.y;
+    dragState.current = { startX: startX, startY: startY, origX: origX, origY: origY };
+    titleRef.current.setPointerCapture(e.pointerId);
+
+    function move(ev) {
+      var dx = ev.clientX - dragState.current.startX;
+      var dy = ev.clientY - dragState.current.startY;
+      props.onMove(dragState.current.origX + dx, dragState.current.origY + dy);
+    }
+    function up(ev) {
+      titleRef.current.removeEventListener("pointermove", move);
+      titleRef.current.removeEventListener("pointerup", up);
+    }
+    titleRef.current.addEventListener("pointermove", move);
+    titleRef.current.addEventListener("pointerup", up);
+  }
+
+  if (props.minimized) return null;
+
+  return h("div", {
+    className: "win" + (props.focused ? "" : " inactive"),
+    style: { left: props.pos.x + "px", top: props.pos.y + "px", width: props.width || 460, zIndex: props.z },
+    onMouseDown: props.onFocus
+  },
+    h("div", { className: "win-titlebar", ref: titleRef, onPointerDown: onPointerDown },
+      h("div", { className: "win-titlebar-title" }, h("span", null, props.icon), h("span", null, props.title)),
+      h("div", { className: "win-titlebar-btns" },
+        h("button", { className: "win-btn", onPointerDown: function(e){e.stopPropagation();}, onClick: props.onMinimize }, "\u2013"),
+        h("button", { className: "win-btn", onPointerDown: function(e){e.stopPropagation();}, onClick: props.onClose }, "\u2715")
+      )
+    ),
+    h("div", { className: "win-body", style: { maxHeight: props.maxHeight || 560 } }, props.children)
+  );
+}
+
+function Taskbar(props) {
+  var openWindows = props.windows.filter(function (w) { return w.open; });
+  return h(React.Fragment, null,
+    props.startOpen && h("div", { className: "start-menu" },
+      props.windows.map(function (w) {
+        return h("button", {
+          key: w.id, className: "start-menu-item",
+          onClick: function () { props.onOpen(w.id); props.onToggleStart(); }
+        }, h("span", null, w.icon), h("span", null, w.title));
+      })
+    ),
+    h("div", { id: "taskbar" },
+      h("button", { className: "start-btn", onClick: props.onToggleStart }, "\uD83C\uDFDB\uFE0F MENU"),
+      h("div", { className: "taskbar-sep" }),
+      h("div", { className: "taskbar-items" },
+        openWindows.map(function (w) {
+          return h("button", {
+            key: w.id, className: "taskbar-item" + (props.focusedId === w.id ? " focused" : ""),
+            onClick: function () { props.onFocus(w.id); }
+          }, h("span", null, w.icon), h("span", null, w.title));
+        })
+      ),
+      h("div", { className: "taskbar-clock" }, props.clock)
+    )
+  );
+}
+
+/* ================= WINDOW: LEIA-ME (intro) ================= */
+function ReadmeWindow() {
+  return h("div", null,
+    h("h2", null, "LEIA-ME.TXT"),
+    h("p", null, "Bem-vindo ao PANTHEON95. Cada icone da area de trabalho abre uma janela sobre um conceito de heranca em C#. Pode abrir, fechar, arrastar e reabrir quantas vezes quiser durante a aula."),
+    h(TermPanel, { term: "Heranca" }, "mecanismo de POO em que uma classe (derivada) reaproveita membros de outra classe (base), podendo adicionar ou sobrescrever comportamento."),
+    h("p", null, "O exemplo que atravessa quase todas as janelas e um pequeno panteao mitologico:"),
+    h(CodeBlock, { code: DIVINDADE_CODE }),
+    h("p", null, h("b", null, "Divindade"), " e a classe base. ", h("b", null, "Zeus"), ", ", h("b", null, "Atena"), ", ", h("b", null, "Apolo"), " e ", h("b", null, "Poseidon"), " sao classes derivadas — cada uma usa ", h("code", null, ":"), " para dizer \"eu sou uma Divindade, e mais um pouco\"."),
+    h("p", null, "Comece por \uD83C\uDFDB\uFE0F Genealogia.exe, depois siga a ordem dos icones de cima pra baixo.")
+  );
+}
+
+/* ================= WINDOW: GENEALOGIA (D3 force graph) ================= */
+function GenealogiaWindow() {
+  var containerRef = useRef(null);
+  var [selected, setSelected] = useState(null);
+
+  useEffect(function () {
+    var el = containerRef.current;
+    if (!el || !window.d3) return;
+    var width = 420, height = 320;
+
+    var nodes = [{ id: "divindade", label: "Divindade", emoji: "\uD83C\uDFDB\uFE0F", base: true, x: width / 2, y: 54 }]
+      .concat(Object.keys(GODS).map(function (k) {
+        return { id: k, label: GODS[k].nome, emoji: GODS[k].emoji, cor: GODS[k].cor };
+      }));
+    var links = Object.keys(GODS).map(function (k) { return { source: k, target: "divindade" }; });
+
+    var svg = d3.select(el).append("svg").attr("viewBox", "0 0 " + width + " " + height).attr("width", "100%").attr("height", "100%");
+
+    var simulation = d3.forceSimulation(nodes)
+      .force("link", d3.forceLink(links).id(function (d) { return d.id; }).distance(110))
+      .force("charge", d3.forceManyBody().strength(-260))
+      .force("center", d3.forceCenter(width / 2, height / 2))
+      .force("collide", d3.forceCollide(42));
+
+    var linkSel = svg.append("g").attr("stroke", "#5a3f9a").attr("stroke-width", 2)
+      .selectAll("line").data(links).enter().append("line");
+
+    function dragstarted(event, d) { if (!event.active) simulation.alphaTarget(0.25).restart(); d.fx = d.x; d.fy = d.y; }
+    function dragged(event, d) { d.fx = event.x; d.fy = event.y; }
+    function dragended(event, d) { if (!event.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; }
+
+    var nodeG = svg.append("g").selectAll("g").data(nodes).enter().append("g")
+      .style("cursor", "pointer")
+      .call(d3.drag().on("start", dragstarted).on("drag", dragged).on("end", dragended))
+      .on("click", function (event, d) { setSelected(d.id); });
+
+    nodeG.append("circle").attr("r", function (d) { return d.base ? 26 : 20; })
+      .attr("fill", function (d) { return d.base ? "#2ee6e6" : d.cor; })
+      .attr("stroke", "#fff").attr("stroke-width", 2);
+    nodeG.append("text").attr("text-anchor", "middle").attr("dy", 5)
+      .style("font-size", function (d) { return d.base ? "20px" : "16px"; }).text(function (d) { return d.emoji; });
+    nodeG.append("text").attr("text-anchor", "middle").attr("dy", function (d) { return d.base ? 44 : 37; })
+      .attr("fill", "#e8e2ff").style("font-size", "10px").style("font-family", "JetBrains Mono").text(function (d) { return d.label; });
+
+    simulation.on("tick", function () {
+      nodes.forEach(function (d) {
+        d.x = Math.max(26, Math.min(width - 26, d.x));
+        d.y = Math.max(26, Math.min(height - 26, d.y));
+      });
+      linkSel.attr("x1", function (d) { return d.source.x; }).attr("y1", function (d) { return d.source.y; })
+        .attr("x2", function (d) { return d.target.x; }).attr("y2", function (d) { return d.target.y; });
+      nodeG.attr("transform", function (d) { return "translate(" + d.x + "," + d.y + ")"; });
+    });
+
+    return function cleanup() {
+      simulation.stop();
+      d3.select(el).selectAll("*").remove();
+    };
+  }, []);
+
+  var panel;
+  if (!selected) {
+    panel = h("p", null, "Clique (e arraste!) qualquer nome no grafo pra ver o codigo da classe.");
+  } else if (selected === "divindade") {
+    panel = h("div", null,
+      h(TermPanel, { term: "classe base" }, "Divindade define o que toda divindade tem em comum: Nome, PoderDivino e Apresentar()."),
+      h(CodeBlock, { code: DIVINDADE_CODE })
+    );
+  } else {
+    var g = GODS[selected];
+    panel = h("div", null,
+      h(TermPanel, { term: "classe derivada" }, g.nome + " : Divindade — herda tudo da base e adiciona/sobrescreve o que e proprio dela."),
+      h(CodeBlock, { code: g.code })
+    );
+  }
+
+  return h("div", { className: "genealogy-layout" },
+    h("div", null,
+      h("h2", null, "GENEALOGIA.EXE"),
+      h("p", null, "A arvore de heranca do panteao. Arraste os nos, clique pra investigar."),
+      h("div", { className: "pantheon-svg", ref: containerRef })
+    ),
+    h("div", null, panel)
+  );
+}
+
+/* ================= WINDOW: XADREZ (override) ================= */
+function buildChessboard(highlightCells) {
+  var cells = [];
+  var hl = {};
+  (highlightCells || []).forEach(function (rc) { hl[rc[0] + "_" + rc[1]] = true; });
+  for (var r = 0; r < 7; r++) {
+    for (var c = 0; c < 7; c++) {
+      var isOrigin = r === 3 && c === 3;
+      var cls = "chesscell " + ((r + c) % 2 === 0 ? "light" : "dark");
+      if (isOrigin) cls += " origin";
+      else if (hl[r + "_" + c]) cls += " hl";
+      cells.push(h("div", { key: r + "_" + c, className: cls }));
+    }
+  }
+  return h("div", { className: "chessboard" }, cells);
+}
+
+function XadrezWindow() {
+  var [selected, setSelected] = useState(null);
+  var [dialogOpen, setDialogOpen] = useState(false);
+
+  function tryAbstract() {
+    Audio95.errorBeep();
+    setDialogOpen(true);
+  }
+
+  return h("div", null,
+    h("h2", null, "XADREZ.EXE"),
+    h("p", null, "Assim como uma Divindade generica nao faz sentido sozinha, uma Peca generica tambem nao. So faz sentido como algo especifico:"),
+    h(CodeBlock, { code: PECA_CODE }),
+    h(TermPanel, { term: "override" }, "cada peca reescreve MoverSe() com sua propria logica. Mesmo nome de metodo, comportamento completamente diferente."),
+    h("div", { className: "piece-picker" },
+      Object.keys(PIECES).map(function (k) {
+        var p = PIECES[k];
+        return h("button", {
+          key: k,
+          className: "piece-btn" + (selected === k ? " active" : ""),
+          onClick: function () { setSelected(k); }
+        }, h("div", null, p.emoji), h("div", { className: "lb" }, p.nome));
+      }),
+      h("button", { className: "piece-btn abstract-warn", onClick: tryAbstract },
+        h("div", null, "\u26A0\uFE0F"), h("div", { className: "lb" }, "new Peca()")
+      )
+    ),
+    selected && h("div", null,
+      h("p", null, h("b", null, PIECES[selected].nome), ": ", PIECES[selected].desc),
+      buildChessboard(PIECES[selected].cells),
+      h(CodeBlock, { code: PIECES[selected].code })
+    ),
+    h(SystemDialog, {
+      open: dialogOpen, title: "Erro do compilador",
+      message: "Erro CS0144: Nao e possivel criar uma instancia do tipo abstrato ou interface 'Peca'.",
+      onClose: function () { setDialogOpen(false); }
+    })
+  );
+}
+
+/* ================= WINDOW: BASE.METODO() ================= */
+function BaseWindow() {
+  var [log, setLog] = useState([]);
+  var [running, setRunning] = useState(false);
+  var timers = useRef([]);
+
+  function clearTimers() { timers.current.forEach(function (t) { clearTimeout(t); }); timers.current = []; }
+
+  function run() {
+    clearTimers();
+    setRunning(true);
+    Audio95.phoneRing();
+    var seq = [
+      { t: 0, line: { text: "> zeus.Apresentar();", type: "info" } },
+      { t: 500, line: { text: "\uD83D\uDCDE discando para base.Apresentar()...", type: "info" } },
+      { t: 1100, line: { text: "Eu sou Zeus, uma divindade do panteao.", type: "" } },
+      { t: 1700, line: { text: "de volta em Zeus.Apresentar()...", type: "info" } },
+      { t: 2200, line: { text: "Rei dos deuses, senhor do raio.", type: "" } }
+    ];
+    setLog([]);
+    seq.forEach(function (item, i) {
+      var timer = setTimeout(function () {
+        setLog(function (prev) { return prev.concat([item.line]); });
+        if (i === seq.length - 1) setRunning(false);
+      }, item.t);
+      timers.current.push(timer);
+    });
+  }
+
+  useEffect(function () { return clearTimers; }, []);
+
+  return h("div", null,
+    h("h2", null, "BASE.EXE"),
+    h("p", null, h("code", null, "base.Metodo()"), " chama a implementacao do PAI de dentro do override — nao substitui, complementa."),
+    h(CodeBlock, { code: "public override void Apresentar()\n{\n    base.Apresentar();  // roda o codigo da Divindade primeiro\n    Console.WriteLine(\"Rei dos deuses, senhor do raio.\");\n}" }),
+    h("div", { className: "btn-row" },
+      h("button", { className: "btn95 primary", onClick: run, disabled: running }, running ? "Executando..." : "\u260E\uFE0F zeus.Apresentar()")
+    ),
+    h(Console95, { lines: log })
+  );
+}
+
+/* ================= WINDOW: PROTEGIDO (protected) ================= */
+function ProtegidoWindow() {
+  var [poder, setPoder] = useState(100);
+  var [ok, setOk] = useState(null);
+  var [dialogOpen, setDialogOpen] = useState(false);
+
+  function fromInside() {
+    setPoder(function (p) { return p + 10; });
+    setOk("PoderDivino agora e " + (poder + 10) + " — acesso permitido, Zeus e derivada de Divindade.");
+  }
+  function fromOutside() {
+    Audio95.errorBeep();
+    setDialogOpen(true);
+  }
+
+  return h("div", null,
+    h("h2", null, "PROTEGIDO.EXE"),
+    h(CodeBlock, { code: "public class Divindade\n{\n    protected int PoderDivino { get; set; } = 50;\n}\n\npublic class Zeus : Divindade\n{\n    public void AumentarPoder()\n    {\n        PoderDivino += 10; // OK: Zeus e derivada\n    }\n}" }),
+    h(TermPanel, { term: "protected" }, "visivel para a propria classe E para qualquer classe derivada — mas continua invisivel para codigo externo. Fica entre private e public."),
+    h("div", { className: "btn-row" },
+      h("button", { className: "btn95 cyanb", onClick: fromInside }, "Zeus.AumentarPoder() — de dentro"),
+      h("button", { className: "btn95", onClick: fromOutside }, "zeus.PoderDivino += 10 — de fora")
+    ),
+    ok && h(Stamp95, { ok: true, text: ok }),
+    h(SystemDialog, {
+      open: dialogOpen, title: "Erro do compilador",
+      message: "Erro CS0122: 'Divindade.PoderDivino' esta inacessivel devido ao seu nivel de protecao.",
+      onClose: function () { setDialogOpen(false); }
+    })
+  );
+}
+
+/* ================= WINDOW: ABSTRATO ================= */
+function AbstratoWindow() {
+  var [dialogOpen, setDialogOpen] = useState(false);
+  var [ok, setOk] = useState(false);
+
+  function tryAbstract() { Audio95.errorBeep(); setDialogOpen(true); }
+  function tryConcrete() { setOk(true); }
+
+  return h("div", null,
+    h("h2", null, "ABSTRATO.EXE"),
+    h(CodeBlock, { code: PECA_CODE }),
+    h(TermPanel, { term: "abstract" }, "uma classe (ou metodo) abstrata define um contrato, mas nao pode ser instanciada sozinha — so faz sentido atraves de uma classe concreta que a implementa."),
+    h("div", { className: "btn-row" },
+      h("button", { className: "btn95", onClick: tryAbstract }, "new Peca()"),
+      h("button", { className: "btn95 cyanb", onClick: tryConcrete }, "new Rei()")
+    ),
+    ok && h(Stamp95, { ok: true, text: "Rei instanciado com sucesso — implementa MoverSe(), entao e concreta." }),
+    h(SystemDialog, {
+      open: dialogOpen, title: "Erro do compilador",
+      message: "Erro CS0144: Nao e possivel criar uma instancia do tipo abstrato ou interface 'Peca'.",
+      onClose: function () { setDialogOpen(false); }
+    })
+  );
+}
+
+/* ================= WINDOW: SELADO (sealed) ================= */
+function SeladoWindow() {
+  var [dialogOpen, setDialogOpen] = useState(false);
+
+  function tryExtend() { Audio95.errorBeep(); setDialogOpen(true); }
+
+  return h("div", null,
+    h("h2", null, "SELADO.EXE"),
+    h(CodeBlock, { code: ARES_CODE }),
+    h(TermPanel, { term: "sealed" }, "impede que qualquer outra classe herde dela. E o fim da linhagem — de proposito."),
+    h("div", { style: { border: "2px dashed var(--purple)", padding: "12px 14px", margin: "12px 0", background: "#fff" } },
+      h("b", null, "\u25C6 PATRIMONIO PROTEGIDO \u25C6"), h("br"),
+      "Ares nao pode ser estendida."
+    ),
+    h("div", { className: "btn-row" },
+      h("button", { className: "btn95", onClick: tryExtend }, "class SemideusMenor : Ares")
+    ),
+    h(SystemDialog, {
+      open: dialogOpen, title: "Erro do compilador",
+      message: "Erro CS0509: 'SemideusMenor': nao e possivel derivar de um tipo selado 'Ares'.",
+      onClose: function () { setDialogOpen(false); }
+    })
+  );
+}
+
+/* ================= WINDOW: MULTINIVEL ================= */
+var LEVELS = [
+  { id: "divindade", title: "Divindade (base)", members: [
+    { name: "Nome", n: true }, { name: "PoderDivino (protected)", n: true }, { name: "Apresentar()", n: true }
+  ]},
+  { id: "zeus", title: "Zeus : Divindade", members: [
+    { name: "Nome", n: false }, { name: "PoderDivino (protected)", n: false },
+    { name: "ArmaPrincipal", n: true }, { name: "Apresentar() [override]", n: true }
+  ]},
+  { id: "ares", title: "Ares : Zeus (sealed)", members: [
+    { name: "Nome", n: false }, { name: "PoderDivino (protected)", n: false },
+    { name: "ArmaPrincipal", n: false }, { name: "Apresentar() [override]", n: true }
+  ]}
+];
+function MultinivelWindow() {
+  var [level, setLevel] = useState(1);
+  return h("div", null,
+    h("h2", null, "MULTINIVEL.EXE"),
+    h("p", null, "Divindade \u2192 Zeus \u2192 Ares: tres niveis. Cada nivel acumula tudo do anterior."),
+    h("div", { className: "hierarchy-stack" },
+      LEVELS.slice(0, level).map(function (lv) {
+        return h("div", { key: lv.id, className: "hstack-card" },
+          h("div", { className: "hs-title" }, lv.title),
+          lv.members.map(function (m, i) {
+            return h("div", { key: i, className: "hs-member" + (m.n ? " new" : "") }, (m.n ? "+ " : "  ") + m.name);
+          })
+        );
+      })
+    ),
+    h("div", { className: "btn-row" },
+      h("button", { className: "btn95 primary", disabled: level >= 3, onClick: function () { setLevel(function (l) { return Math.min(3, l + 1); }); } }, "Revelar proximo nivel"),
+      h("button", { className: "btn95", onClick: function () { setLevel(1); } }, "Reiniciar")
+    )
+  );
+}
+
+/* ================= WINDOW: INSTANCIAR (Three.js bust materialization) ================= */
+function InstanciarWindow() {
+  var mountRef = useRef(null);
+  var threeRef = useRef(null);
+  var [selected, setSelected] = useState("zeus");
+  var [hud, setHud] = useState(null);
+
+  useEffect(function () {
+    var mount = mountRef.current;
+    if (!mount || !window.THREE) return;
+    var width = mount.clientWidth || 460, height = 320;
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+    camera.position.set(0, 1.1, 3.4);
+    camera.lookAt(0, 0.6, 0);
+
+    var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    mount.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x554466, 0.9));
+    var lightMagenta = new THREE.PointLight(0xff2e93, 3.2, 12);
+    lightMagenta.position.set(-2, 2, 2);
+    scene.add(lightMagenta);
+    var lightCyan = new THREE.PointLight(0x2ee6e6, 3.2, 12);
+    lightCyan.position.set(2, 1, 2);
+    scene.add(lightCyan);
+    var dir = new THREE.DirectionalLight(0xffffff, 0.5);
+    dir.position.set(0, 3, 3);
+    scene.add(dir);
+
+    /* checker floor via canvas texture */
+    var cv = document.createElement("canvas");
+    cv.width = 64; cv.height = 64;
+    var ctx = cv.getContext("2d");
+    ctx.fillStyle = "#1c2f5e"; ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = "#ff2e93"; ctx.fillRect(0, 0, 32, 32); ctx.fillRect(32, 32, 32, 32);
+    var floorTex = new THREE.CanvasTexture(cv);
+    floorTex.wrapS = THREE.RepeatWrapping; floorTex.wrapT = THREE.RepeatWrapping;
+    floorTex.repeat.set(10, 10);
+    var floorGeo = new THREE.PlaneGeometry(30, 30);
+    var floorMat = new THREE.MeshStandardMaterial({ map: floorTex, metalness: 0.6, roughness: 0.35 });
+    var floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = -0.55;
+    scene.add(floorMesh);
+
+    var bustGroup = new THREE.Group();
+    bustGroup.scale.set(0.001, 0.001, 0.001);
+    scene.add(bustGroup);
+
+    function buildBust(color) {
+      while (bustGroup.children.length) bustGroup.remove(bustGroup.children[0]);
+      var mat = new THREE.MeshStandardMaterial({ color: color, metalness: 0.85, roughness: 0.18 });
+      var head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 28, 28), mat);
+      head.position.y = 0.72;
+      var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.34, 20), mat);
+      neck.position.y = 0.32;
+      var base = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.26, 24), mat);
+      base.position.y = 0.0;
+      var laurel = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.045, 12, 32), new THREE.MeshStandardMaterial({ color: 0xffd23f, metalness: 0.9, roughness: 0.2 }));
+      laurel.position.y = 0.9; laurel.rotation.x = Math.PI / 2.3;
+      bustGroup.add(head); bustGroup.add(neck); bustGroup.add(base); bustGroup.add(laurel);
+    }
+    buildBust(0xff2e93);
+
+    var isDragging = false, lastX = 0, autoRotate = true;
+    function onDown(e) { isDragging = true; autoRotate = false; lastX = e.clientX; }
+    function onMove(e) { if (!isDragging) return; var dx = e.clientX - lastX; lastX = e.clientX; bustGroup.rotation.y += dx * 0.012; }
+    function onUp() { isDragging = false; }
+    renderer.domElement.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+
+    var raf;
+    var targetScale = 0.001, curScale = 0.001;
+    function animate() {
+      raf = requestAnimationFrame(animate);
+      if (autoRotate) bustGroup.rotation.y += 0.004;
+      curScale += (targetScale - curScale) * 0.12;
+      bustGroup.scale.set(curScale, curScale, curScale);
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    threeRef.current = {
+      buildBust: buildBust,
+      materialize: function () { targetScale = 1; },
+      setAutoRotate: function (v) { autoRotate = v; }
+    };
+
+    function handleResize() {
+      var w = mount.clientWidth || 460;
+      renderer.setSize(w, height);
+      camera.aspect = w / height;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", handleResize);
+
+    return function cleanup() {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", handleResize);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      renderer.domElement.removeEventListener("pointerdown", onDown);
+      renderer.dispose();
+      if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
+    };
+  }, []);
+
+  function insertDisk() {
+    Audio95.floppyInsert();
+    var g = GODS[selected];
+    if (threeRef.current) {
+      threeRef.current.buildBust(new THREE.Color(g.cor).getHex());
+      threeRef.current.materialize();
+    }
+    setHud({ nome: g.nome, poder: g.poder, frase: g.frase });
+  }
+
+  return h("div", null,
+    h("h2", null, "INSTANCIAR.EXE"),
+    h("p", null, "Escolha a classe e insira o disco. O objeto materializa em tempo real — arraste pra girar."),
+    h("div", { className: "btn-row" },
+      h("select", {
+        className: "field95", value: selected,
+        onChange: function (e) { setSelected(e.target.value); }
+      }, Object.keys(GODS).map(function (k) { return h("option", { key: k, value: k }, GODS[k].nome); })),
+      h("button", { className: "btn95 primary", onClick: insertDisk }, "\uD83D\uDCBE Inserir Disco")
+    ),
+    h("div", { className: "three-canvas-wrap", ref: mountRef },
+      hud && h("div", { className: "three-hud" },
+        "new " + hud.nome + "()", h("br"),
+        "Nome = \"" + hud.nome + "\"", h("br"),
+        "PoderDivino = " + hud.poder
+      ),
+      h("div", { className: "three-hint" }, "arraste para girar")
+    )
+  );
+}
+
+/* ================= WINDOW: QUIZ ================= */
+var QUIZ_QUESTIONS = [
+  {
+    q: "1. O que a sintaxe \"class Zeus : Divindade\" significa?",
+    opts: ["Zeus contem uma Divindade dentro dele", "Zeus herda de Divindade — e uma classe derivada", "Divindade herda de Zeus", "E s\u00f3 um coment\u00e1rio, n\u00e3o tem efeito"],
+    correct: 1,
+    explain: "O \":\" indica heranca: Zeus e a classe derivada, Divindade e a classe base."
+  },
+  {
+    q: "2. Para que serve a palavra-chave override?",
+    opts: ["Para criar um novo campo privado", "Para impedir heranca", "Para fornecer uma nova implementacao de um metodo virtual da classe base", "Para chamar o construtor da classe base"],
+    correct: 2,
+    explain: "override substitui a implementacao herdada por uma versao especifica da classe derivada."
+  },
+  {
+    q: "3. O que base.Apresentar() faz de dentro de um override?",
+    opts: ["Chama a implementacao da classe base antes de continuar", "Deleta a implementacao da classe base", "Cria uma nova instancia da classe base", "Nao compila dentro de um override"],
+    correct: 0,
+    explain: "base.Metodo() executa a versao do metodo definida na classe base, permitindo complementar em vez de substituir."
+  },
+  {
+    q: "4. Uma classe abstract pode ser instanciada diretamente com new?",
+    opts: ["Sim, sempre", "Nao — so classes concretas que a implementam podem ser instanciadas", "Sim, mas so uma vez por programa", "Depende do modificador private"],
+    correct: 1,
+    explain: "Uma classe abstrata define um contrato incompleto de proposito; e as classes concretas derivadas que podem ser instanciadas."
+  },
+  {
+    q: "5. Qual a diferenca entre is-a (heranca) e has-a (composicao)?",
+    opts: ["Nao ha diferenca real", "is-a guarda uma referencia; has-a estende a classe", "is-a estende a classe base; has-a guarda uma referencia para outro objeto independente", "has-a so existe em interfaces"],
+    correct: 2,
+    explain: "Zeus e uma Divindade (heranca, is-a). Zeus tem um Raio (composicao, has-a) — o Raio existe como objeto a parte."
+  }
+];
+function QuizWindow() {
+  var [score, setScore] = useState(0);
+  var [answered, setAnswered] = useState({});
+
+  function answer(qi, oi) {
+    if (answered[qi] !== undefined) return;
+    var correct = oi === QUIZ_QUESTIONS[qi].correct;
+    Audio95.ding(correct);
+    setAnswered(function (prev) {
+      var next = Object.assign({}, prev);
+      next[qi] = oi;
+      return next;
+    });
+    if (correct) setScore(function (s) { return s + 1; });
+  }
+
+  return h("div", null,
+    h("h2", null, "QUIZ.EXE"),
+    QUIZ_QUESTIONS.map(function (q, qi) {
+      var picked = answered[qi];
+      return h("div", { key: qi },
+        h("div", { className: "quiz-q" }, q.q),
+        h("div", { className: "quiz-opts" },
+          q.opts.map(function (opt, oi) {
+            var cls = "quiz-opt";
+            if (picked !== undefined) {
+              if (oi === q.correct) cls += " correct";
+              else if (oi === picked) cls += " wrong";
+            }
+            return h("button", { key: oi, className: cls, onClick: function () { answer(qi, oi); } }, opt);
+          })
+        ),
+        picked !== undefined && h("div", { className: "quiz-explain" }, q.explain)
+      );
+    }),
+    h("div", { className: "quiz-score" }, "PONTUACAO: " + score + " / " + QUIZ_QUESTIONS.length)
+  );
+}
+
+/* ================= WINDOW: E-UMA x TEM-UMA ================= */
+function IsaHasaWindow() {
+  var [mode, setMode] = useState("isa");
+  return h("div", null,
+    h("h2", null, "ISAHASA.EXE"),
+    h("div", { className: "toggle95" },
+      h("button", { className: mode === "isa" ? "active" : "", onClick: function () { setMode("isa"); } }, "E-UMA"),
+      h("button", { className: mode === "hasa" ? "active" : "", onClick: function () { setMode("hasa"); } }, "TEM-UMA")
+    ),
+    mode === "isa" ? h("div", null,
+      h("p", null, h("b", null, "Zeus"), " ", h("i", null, "e uma"), " ", h("b", null, "Divindade"), " — heranca. Zeus reaproveita e estende a propria estrutura de Divindade."),
+      h(CodeBlock, { code: "public class Zeus : Divindade { ... }" }),
+      h(TermPanel, { term: "is-a" }, "relacao de heranca: a classe derivada É um tipo mais especifico da classe base.")
+    ) : h("div", null,
+      h("p", null, h("b", null, "Zeus"), " ", h("i", null, "tem um"), " ", h("b", null, "Raio"), " — composicao. Raio e um objeto independente, guardado dentro de Zeus, mas fora da cadeia de heranca."),
+      h("div", { className: "slot-belt" },
+        h("div", null, "\u26A1 Zeus"),
+        h("div", { className: "slot-item" }, "\uD83D\uDD31"),
+      ),
+      h(CodeBlock, { code: RAIO_CODE + "\n\npublic class Zeus : Divindade\n{\n    public Raio ArmaPrincipal { get; set; } = new Raio();\n}" }),
+      h(TermPanel, { term: "has-a" }, "relacao de composicao: a classe guarda uma REFERENCIA para outro objeto, sem herdar dele.")
+    )
+  );
+}
+
+/* ================= APP ROOT: desktop, window manager, taskbar ================= */
+var WINDOW_DEFS = [
+  { id: "readme", title: "LEIA-ME.TXT", icon: "\uD83D\uDCDC", Comp: ReadmeWindow, defaultOpen: true, x: 130, y: 34, width: 460 },
+  { id: "genealogia", title: "GENEALOGIA.EXE", icon: "\uD83C\uDFDB\uFE0F", Comp: GenealogiaWindow, x: 170, y: 70, width: 640 },
+  { id: "xadrez", title: "XADREZ.EXE", icon: "\u265E\uFE0F", Comp: XadrezWindow, x: 210, y: 100, width: 520 },
+  { id: "baseCall", title: "BASE.EXE", icon: "\uD83D\uDCDE", Comp: BaseWindow, x: 250, y: 130, width: 480 },
+  { id: "protegido", title: "PROTEGIDO.EXE", icon: "\uD83D\uDD12", Comp: ProtegidoWindow, x: 290, y: 160, width: 480 },
+  { id: "abstrato", title: "ABSTRATO.EXE", icon: "\uD83D\uDDFF", Comp: AbstratoWindow, x: 330, y: 190, width: 480 },
+  { id: "selado", title: "SELADO.EXE", icon: "\uD83C\uDF97\uFE0F", Comp: SeladoWindow, x: 370, y: 220, width: 460 },
+  { id: "multinivel", title: "MULTINIVEL.EXE", icon: "\uD83E\uDE9F", Comp: MultinivelWindow, x: 410, y: 250, width: 480 },
+  { id: "isaHasa", title: "ISAHASA.EXE", icon: "\uD83E\uDDE9", Comp: IsaHasaWindow, x: 450, y: 280, width: 480 },
+  { id: "instanciar", title: "INSTANCIAR.EXE", icon: "\uD83D\uDCBE", Comp: InstanciarWindow, x: 490, y: 60, width: 520 },
+  { id: "quiz", title: "QUIZ.EXE", icon: "\uD83D\uDCDD", Comp: QuizWindow, x: 530, y: 100, width: 520 }
+];
+
+function App() {
+  var initial = {};
+  WINDOW_DEFS.forEach(function (def, i) {
+    initial[def.id] = { open: !!def.defaultOpen, minimized: false, x: def.x, y: def.y, z: i + 1 };
+  });
+  var [windows, setWindows] = useState(initial);
+  var [zTop, setZTop] = useState(WINDOW_DEFS.length + 1);
+  var [focusedId, setFocusedId] = useState("readme");
+  var [startOpen, setStartOpen] = useState(false);
+  var [clock, setClock] = useState("");
+
+  useEffect(function () {
+    function tick() {
+      var d = new Date();
+      var hh = String(d.getHours()).padStart(2, "0");
+      var mm = String(d.getMinutes()).padStart(2, "0");
+      setClock(hh + ":" + mm);
+    }
+    tick();
+    var id = setInterval(tick, 15000);
+    return function () { clearInterval(id); };
+  }, []);
+
+  function bringToFront(id) {
+    var nz = zTop + 1;
+    setZTop(nz);
+    setFocusedId(id);
+    setWindows(function (prev) {
+      var next = Object.assign({}, prev);
+      next[id] = Object.assign({}, next[id], { z: nz });
+      return next;
+    });
+  }
+
+  function openWindow(id) {
+    Audio95.bootBeep();
+    setWindows(function (prev) {
+      var next = Object.assign({}, prev);
+      next[id] = Object.assign({}, next[id], { open: true, minimized: false });
+      return next;
+    });
+    bringToFront(id);
+  }
+  function closeWindow(id) {
+    setWindows(function (prev) {
+      var next = Object.assign({}, prev);
+      next[id] = Object.assign({}, next[id], { open: false });
+      return next;
+    });
+  }
+  function minimizeWindow(id) {
+    setWindows(function (prev) {
+      var next = Object.assign({}, prev);
+      next[id] = Object.assign({}, next[id], { minimized: true });
+      return next;
+    });
+  }
+  function moveWindow(id, x, y) {
+    setWindows(function (prev) {
+      var next = Object.assign({}, prev);
+      next[id] = Object.assign({}, next[id], { x: x, y: y });
+      return next;
+    });
+  }
+  function focusOrRestore(id) {
+    setWindows(function (prev) {
+      var next = Object.assign({}, prev);
+      next[id] = Object.assign({}, next[id], { minimized: false });
+      return next;
+    });
+    bringToFront(id);
+  }
+
+  var palmSpots = [
+    { left: "4%", bottom: "34%", size: 54 }, { left: "12%", bottom: "30%", size: 38 },
+    { right: "6%", bottom: "35%", size: 60 }, { right: "15%", bottom: "31%", size: 34 }
+  ];
+
+  return h("div", { id: "desktop" },
+    h("div", { className: "sun" }),
+    palmSpots.map(function (p, i) {
+      var style = { position: "absolute", bottom: p.bottom, fontSize: p.size + "px" };
+      if (p.left) style.left = p.left; if (p.right) style.right = p.right;
+      return h("div", { key: i, className: "palm", style: style }, "\uD83C\uDF34");
+    }),
+    h("div", { className: "floor" }),
+    h("div", { className: "scanlines" }),
+    h("div", { className: "vignette" }),
+
+    h("div", { className: "icon-grid" },
+      WINDOW_DEFS.map(function (def) {
+        return h("button", {
+          key: def.id, className: "desktop-icon",
+          onDoubleClick: function () { openWindow(def.id); }
+        },
+          h("div", { className: "glyph" }, def.icon),
+          h("div", { className: "lbl" }, def.title)
+        );
+      })
+    ),
+
+    WINDOW_DEFS.map(function (def) {
+      var w = windows[def.id];
+      if (!w.open) return null;
+      return h(Win95Window, {
+        key: def.id, icon: def.icon, title: def.title, width: def.width,
+        pos: { x: w.x, y: w.y }, z: w.z, minimized: w.minimized,
+        focused: focusedId === def.id,
+        onFocus: function () { bringToFront(def.id); },
+        onMove: function (x, y) { moveWindow(def.id, x, y); },
+        onClose: function () { closeWindow(def.id); },
+        onMinimize: function () { minimizeWindow(def.id); }
+      }, h(def.Comp));
+    }),
+
+    h(Taskbar, {
+      windows: WINDOW_DEFS.map(function (def) { return { id: def.id, title: def.title, icon: def.icon, open: windows[def.id].open }; }),
+      focusedId: focusedId, clock: clock, startOpen: startOpen,
+      onToggleStart: function () { setStartOpen(function (s) { return !s; }); },
+      onOpen: openWindow,
+      onFocus: focusOrRestore
+    })
+  );
+}
+
+var rootEl = document.getElementById("root");
+if (window.ReactDOM.createRoot) {
+  ReactDOM.createRoot(rootEl).render(h(App));
+} else {
+  ReactDOM.render(h(App), rootEl);
+}
+
+})();
+</script>
+</body>
+</html>
